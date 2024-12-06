@@ -11,6 +11,7 @@
 #include <JuceHeader.h>
 #include <../Source/Gate.h>
 #include <../Source/DummyProcessor.h>
+#include <../Source/SharedCircularBuffer.h>
 using namespace juce;
 using namespace dsp;
 
@@ -76,6 +77,10 @@ public:
     float getRmsValue(Channel channel, Band band) const;
     AudioProcessorValueTreeState& getVts(bool shouldReturnHiddenVTS);
 
+    SharedCircularBuffer& getCircularBuffer(Band band, PreOrPost when);
+
+    const size_t getCBufferSize();
+
 private:
     ProcessSpec spec;
     AudioProcessorValueTreeState vts;
@@ -108,10 +113,11 @@ private:
     std::array<AudioBuffer<float>, 2> filterBuffers;
     juce::AudioBuffer<float> lowGateBuffer;
     juce::AudioBuffer<float> highGateBuffer;
+    
+    const int cBufferSize = 512;
+    SharedCircularBuffer cBuffer_LowPre, cBuffer_HighPre, cBuffer_LowPost, cBuffer_HighPost;
 
     LinearSmoothedValue<float> lowBandRMSLeft, lowBandRMSRight, highBandRMSLeft, highBandRMSRight;
-
-    void pushBufferToVisualizer(const juce::AudioBuffer<float>& buffer, Band band, PreOrPost when);
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoveSplitGateAudioProcessor)
 };

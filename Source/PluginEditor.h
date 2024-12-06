@@ -51,6 +51,8 @@ public:
 
     void updateVisualizer(const juce::AudioBuffer<float>& buffer, GateBand band, PreOrPost when);
 
+    void updateVisualizer(GateBand band, PreOrPost when);
+
     void showPersistentSettingsMenu(juce::Rectangle<int> buttonPosition, juce::Rectangle<int> screenPosition);
 
     void updateVisualizerSettings(double value);
@@ -163,12 +165,12 @@ private:
 
     const std::array<juce::Colour, 5> activeColours{_Isabelline, _PaleDogwood, _RoseQuartz, _UltraViolet, _SpaceCadet};
 
+    std::vector<juce::AudioVisualiserComponent*> visualizers = { &audioVisualizerLow, &audioVisualizerHigh, &audioVisualizerPostGateLow, &audioVisualizerPostGateHigh };
+
     bool debug = false;
     bool isStereo;
 
     std::vector<juce::Rectangle<int>> rectangles;
-
-    const int globalBufferSize = 256;
 
     void setMeterStyle(Gui::Meter& meter, Gui::Meter::MeterStyle style, Gui::Meter::FillDirection direction);
     //void setButtonStyle(juce::Button& button);

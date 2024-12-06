@@ -59,33 +59,21 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Defau
 
     auto muteAttribute = AudioParameterBoolAttributes().withStringFromValueFunction([](auto x, auto) { return x ? "Mute" : "Disabled"; });
 
-
-    /*
-    params.push_back(std::make_unique<AudioParameterFloat>("crossover", "Crossover Frequency", juce::NormalisableRange<float>(20.f, 20000.f, .01f, calcLogSkew(50.f, 20000.f)), 1000.f, frequencyAttribute));
-    params.push_back(std::make_unique<AudioParameterBool>("lowBypass", "Low Enable", 0, bypassAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowRatio", "Low Ratio", juce::NormalisableRange<float>(ratioLow, ratioHigh, 0.1f, calcLogSkew(ratioLow, ratioHigh / 4)), 4.0f, " / 1"));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowAttack", "Low Attack", juce::NormalisableRange<float>(attackMsMin, attackMsMax, .001f, calcLogSkew(attackMsMin, attackMsMax / 2)), 5.f, timeAttribute)); // divide attackMsMax by 2 to make skew less aggressive
-    params.push_back(std::make_unique<AudioParameterFloat>("lowRelease", "Low Release", juce::NormalisableRange<float>(releaseMsMin, releaseMsMax, .001f, calcLogSkew(releaseMsMin, releaseMsMax / 2)), 100.f, timeAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowHold", "Low Hold", juce::NormalisableRange<float>(holdLow, holdHigh, .001f, calcLogSkew(holdLow + 1.f, holdHigh / 2)), 1.f, timeAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowThreshold", "Low Threshold", juce::NormalisableRange<float>(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f), .000001f, calcLogSkew(0.1f, 112.1f)), 1.f, thresholdAttribute));
-    params.push_back(std::make_unique<AudioParameterBool>("lowMute", "Low Mute", 0, muteAttribute));
-    */
-
     params.push_back(std::make_unique<AudioParameterFloat>("crossover", "Crossover Frequency", logRange(20.f, 20000.f), 633.f, frequencyAttribute));
     params.push_back(std::make_unique<AudioParameterBool>("lowBypass", "Low Enable", 0, bypassAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowRatio", "Low Ratio", logRange(ratioLow, ratioHigh), 4.0f, ratioAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowAttack", "Low Attack", logRange(attackMsMin, attackMsMax), 5.f, timeAttribute)); // divide attackMsMax by 2 to make skew less aggressive
-    params.push_back(std::make_unique<AudioParameterFloat>("lowRelease", "Low Release", logRange(releaseMsMin, releaseMsMax), 100.f, timeAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("lowRatio", "Low Ratio", logRange(ratioLow, ratioHigh), 2.0f, ratioAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("lowAttack", "Low Attack", logRange(attackMsMin, attackMsMax), 1.f, timeAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("lowRelease", "Low Release", logRange(releaseMsMin, releaseMsMax), 50.f, timeAttribute));
     params.push_back(std::make_unique<AudioParameterFloat>("lowHold", "Low Hold", logRange(holdLow, holdHigh), 1.f, timeAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("lowThreshold", "Low Threshold", logRange(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f)), 1.f, thresholdAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("lowThreshold", "Low Threshold", logRange(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f)), Decibels::decibelsToGain(-45.0f), thresholdAttribute));
     params.push_back(std::make_unique<AudioParameterBool>("lowMute", "Low Mute", 0, muteAttribute));
 
     params.push_back(std::make_unique<AudioParameterBool>("highBypass", "High Enable", 0, bypassAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("highRatio", "High Ratio", logRange(ratioLow, ratioHigh), 4.0f, ratioAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("highAttack", "High Attack", logRange(attackMsMin, attackMsMax), 5.f, timeAttribute)); // divide attackMsMax by 2 to make skew less aggressive
-    params.push_back(std::make_unique<AudioParameterFloat>("highRelease", "High Release", logRange(releaseMsMin, releaseMsMax), 100.f, timeAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("highRatio", "High Ratio", logRange(ratioLow, ratioHigh), 2.0f, ratioAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("highAttack", "High Attack", logRange(attackMsMin, attackMsMax), 1.f, timeAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("highRelease", "High Release", logRange(releaseMsMin, releaseMsMax), 50.f, timeAttribute));
     params.push_back(std::make_unique<AudioParameterFloat>("highHold", "High Hold", logRange(holdLow, holdHigh), 1.f, timeAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("highThreshold", "High Threshold", logRange(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f)), 1.f, thresholdAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("highThreshold", "High Threshold", logRange(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f)), Decibels::decibelsToGain(-45.0f), thresholdAttribute));
     params.push_back(std::make_unique<AudioParameterBool>("highMute", "High Mute", 0, muteAttribute));
     return { params.begin(), params.end() };
 }
@@ -96,7 +84,7 @@ AudioProcessorValueTreeState::ParameterLayout createHiddenParameterLayout() { //
 
     params.push_back(std::make_unique<AudioParameterFloat>("waveformGain", "WaveformGain", Decibels::decibelsToGain(-25.0), Decibels::decibelsToGain(50.0), Decibels::decibelsToGain(25.0)));
     params.push_back(std::make_unique<AudioParameterBool>("waveformStereo", "WaveformStereo", false, bypassAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("waveformSpeed", "WaveformSpeed", logRange(0.1f, 4.0f), 1.0f));
+    params.push_back(std::make_unique<AudioParameterFloat>("waveformSpeed", "WaveformSpeed", logRange(0.1f, 4.0f), 2.0f));
 
     return { params.begin(), params.end() };
 }
@@ -104,17 +92,18 @@ AudioProcessorValueTreeState::ParameterLayout createHiddenParameterLayout() { //
 //==============================================================================
 CoveSplitGateAudioProcessor::CoveSplitGateAudioProcessor()
 #ifndef JucePlugin_PreferredChannelConfigurations
-     : AudioProcessor (BusesProperties()
-                     #if ! JucePlugin_IsMidiEffect
-                      #if ! JucePlugin_IsSynth
-                       .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                      #endif
-                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                     #endif
-                       )
+    : AudioProcessor(BusesProperties()
+#if ! JucePlugin_IsMidiEffect
+#if ! JucePlugin_IsSynth
+        .withInput("Input", juce::AudioChannelSet::stereo(), true)
 #endif
-    , dummyProcessor(), vts(*this, nullptr, "PARAMS", createParameterLayout()), 
-    hiddenVts(dummyProcessor, nullptr, "HIDDENPARAMS", createHiddenParameterLayout())
+        .withOutput("Output", juce::AudioChannelSet::stereo(), true)
+#endif
+    )
+#endif
+    , dummyProcessor(), vts(*this, nullptr, "PARAMS", createParameterLayout()),
+    hiddenVts(dummyProcessor, nullptr, "HIDDENPARAMS", createHiddenParameterLayout()),
+    cBuffer_LowPre(cBufferSize), cBuffer_HighPre(cBufferSize), cBuffer_LowPost(cBufferSize), cBuffer_HighPost(cBufferSize)
     
 {
     // set global parameters with value from vts
@@ -142,6 +131,32 @@ CoveSplitGateAudioProcessor::CoveSplitGateAudioProcessor()
 
 CoveSplitGateAudioProcessor::~CoveSplitGateAudioProcessor()
 {
+}
+
+SharedCircularBuffer& CoveSplitGateAudioProcessor::getCircularBuffer(Band band, PreOrPost when)
+{
+    
+        if (when == PreOrPost::preGate) {
+            switch (band) { // check which band we are pushing buffer to
+            case Band::low:
+                return cBuffer_LowPre; // push relevant buffer
+                break;
+            case Band::high:
+                return cBuffer_HighPre; // push relevant buffer
+                break;
+            }
+        }
+        else if (when == PreOrPost::postGate)
+        {
+            switch (band) { // check which band we are pushing buffer to
+            case Band::low:
+                return cBuffer_LowPost; // push relevant buffer
+                break;
+            case Band::high:
+                return cBuffer_HighPost; // push relevant buffer
+                break;
+            }
+        }
 }
 
 //==============================================================================
@@ -328,6 +343,7 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     fb1Context.getInputBlock().copyTo(highGateBuffer);
 
     //Metering
+    
     {
         auto sampleScaler = 0.1f; // amount of samples to skip for the rms value calculation. 0.5 == 50% of the sampleRate (or .5 seconds)
         auto leniancyScalePercent = 1.3f; // value above current value to ignore updating current value. Ex: 1.25 = 125% of current value. Any value above 125%
@@ -375,19 +391,22 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
                     highBandRMSRight.setCurrentAndTargetValue(value);
             }
         }
-    }
-
+    } 
+    
     // Waveform
     juce::AudioBuffer<float> tempLowGateBuffer(lowGateBuffer);
     juce::AudioBuffer<float> tempHighGateBuffer(highGateBuffer);
+    float waveformGainValue = waveformGain->load();
 
     if (waveformGain != nullptr) {
-        tempLowGateBuffer.applyGain(waveformGain->load());
-        tempHighGateBuffer.applyGain(waveformGain->load());
+        tempLowGateBuffer.applyGain(waveformGainValue);
+        tempHighGateBuffer.applyGain(waveformGainValue);
     }
 
-    pushBufferToVisualizer(tempLowGateBuffer, Band::low, PreOrPost::preGate);
-    pushBufferToVisualizer(tempHighGateBuffer, Band::high, PreOrPost::preGate);
+    // Push to Circular Buffers
+    cBuffer_LowPre.write(tempLowGateBuffer.getReadPointer(0), tempLowGateBuffer.getReadPointer(1) ? tempLowGateBuffer.getReadPointer(1) : tempLowGateBuffer.getReadPointer(0), tempLowGateBuffer.getNumSamples()); // ternary to check if right channel exists.
+    cBuffer_HighPre.write(tempHighGateBuffer.getReadPointer(0), tempHighGateBuffer.getReadPointer(1) ? tempHighGateBuffer.getReadPointer(1) : tempHighGateBuffer.getReadPointer(0), tempHighGateBuffer.getNumSamples());
+
 
     // Process Expanders
     if (*lowBypass > 0.5f) { lowGate.process(lowGateBuffer); }
@@ -396,22 +415,6 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     fb0Context.getOutputBlock().copyFrom(lowGateBuffer);
     fb1Context.getOutputBlock().copyFrom(highGateBuffer);
 
-    //tempLowGateBuffer.clear();
-
-    /*
-    for (int i = 0; i < tempLowGateBuffer.getNumChannels(); i++) {
-        tempLowGateBuffer.copyFrom(i, 0, lowGateBuffer, i, 0, lowGateBuffer.getNumSamples());
-        tempHighGateBuffer.copyFrom(i, 0, highGateBuffer, i, 0, highGateBuffer.getNumSamples());
-    }
-
-    if (waveformGain != nullptr) {
-        tempLowGateBuffer.applyGain(waveformGain->load());
-        tempHighGateBuffer.applyGain(waveformGain->load());
-    }
-
-    pushBufferToVisualizer(tempLowGateBuffer, Band::low, PreOrPost::postGate);
-    pushBufferToVisualizer(tempHighGateBuffer, Band::high, PreOrPost::postGate);
-    */
     buffer.clear();
 
     // sum filters back together
@@ -426,52 +429,17 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     
     if (*lowMute < 0.5f) {
         addFilterBand(buffer, filterBuffers[0]); // add low band to output buffer if mute is not enabled
-        if (waveformGain != nullptr) filterBuffers[0].applyGain(waveformGain->load());
-        pushBufferToVisualizer(filterBuffers[0], Band::low, PreOrPost::postGate);
-    }
-    else
-    {
-        filterBuffers[0].applyGain(Decibels::decibelsToGain(-300.0f));
-        pushBufferToVisualizer(filterBuffers[0], Band::low, PreOrPost::postGate);
+        if (waveformGain != nullptr) filterBuffers[0].applyGain(waveformGainValue);
     }
     if (*highMute < 0.5f) {
         addFilterBand(buffer, filterBuffers[1]); // add high band to output buffer if mute is not enabled
-        if (waveformGain != nullptr) filterBuffers[1].applyGain(waveformGain->load());
-        pushBufferToVisualizer(filterBuffers[1], Band::high, PreOrPost::postGate);
+        if (waveformGain != nullptr) filterBuffers[1].applyGain(waveformGainValue);
     }
-    else {
-        filterBuffers[1].applyGain(Decibels::decibelsToGain(-300.0f));
-        pushBufferToVisualizer(filterBuffers[1], Band::high, PreOrPost::postGate);
-    }
+
+    // Push to Circular Buffers
+    cBuffer_LowPost.write(filterBuffers[0].getReadPointer(0), filterBuffers[0].getReadPointer(1) ? filterBuffers[0].getReadPointer(1) : filterBuffers[0].getReadPointer(0), filterBuffers[0].getNumSamples());
+    cBuffer_HighPost.write(filterBuffers[1].getReadPointer(0), filterBuffers[1].getReadPointer(1) ? filterBuffers[1].getReadPointer(1) : filterBuffers[1].getReadPointer(0), filterBuffers[1].getNumSamples());
     
-}
-
-void CoveSplitGateAudioProcessor::pushBufferToVisualizer(const juce::AudioBuffer<float>& buffer, Band band, PreOrPost when) {
-    if (auto* editor = dynamic_cast<CoveSplitGateAudioProcessorEditor*>(this->getActiveEditor())) // if editor exists
-    {
-        if (when == PreOrPost::preGate) {
-            switch (band) { // check which band we are pushing buffer to
-            case Band::low:
-                editor->updateVisualizer(buffer, CoveSplitGateAudioProcessorEditor::GateBand::LowBand, CoveSplitGateAudioProcessorEditor::preGate); // push relevant buffer
-                break;
-            case Band::high:
-                editor->updateVisualizer(buffer, CoveSplitGateAudioProcessorEditor::GateBand::HighBand, CoveSplitGateAudioProcessorEditor::preGate); // push relevant buffer
-                break;
-            }
-        }
-        else if (when == PreOrPost::postGate)
-        {
-            switch (band) { // check which band we are pushing buffer to
-            case Band::low:
-                editor->updateVisualizer(buffer, CoveSplitGateAudioProcessorEditor::GateBand::LowBand, CoveSplitGateAudioProcessorEditor::postGate); // push relevant buffer
-                break;
-            case Band::high:
-                editor->updateVisualizer(buffer, CoveSplitGateAudioProcessorEditor::GateBand::HighBand, CoveSplitGateAudioProcessorEditor::postGate); // push relevant buffer
-                break;
-            }
-        }
-
-    }
 }
 
 float CoveSplitGateAudioProcessor::getRmsValue(Channel channel, Band band) const
@@ -492,7 +460,10 @@ float CoveSplitGateAudioProcessor::getRmsValue(Channel channel, Band band) const
     }
 }
     
-    
+const size_t CoveSplitGateAudioProcessor::getCBufferSize()
+{
+    return cBufferSize;
+}
 
 //==============================================================================
 bool CoveSplitGateAudioProcessor::hasEditor() const

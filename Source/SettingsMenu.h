@@ -34,7 +34,17 @@ public:
     {
         initSlider(waveformGainSlider, waveformGainValue, SliderType::Gain);
         initSlider(waveformSpeedSlider, waveformSpeedValue, SliderType::Speed);
+
         initButton(waveformStereoButton, waveformStereoValue);
+
+        initLabel(menuHeader, "Waveform Settings");
+        Font headerFont = Font(Typeface::createSystemTypefaceFor(BinaryData::NotoSansSemiBold_ttf,
+            BinaryData::NotoSansSemiBold_ttfSize));
+        headerFont.setSizeAndStyle(20.f, 0, 1.0f, 0.0f);
+        menuHeader.setFont(headerFont);
+        initLabel(waveformGainLabel, "Gain");
+        initLabel(waveformSpeedLabel, "Speed");
+        initLabel(waveformStereoLabel, "Mono / Stereo");
 
         waveformStereoButton.onClick = [this]() {
             updateButton(waveformStereoButton);
@@ -47,8 +57,8 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll(juce::Colours::darkgrey);
-        g.setColour(juce::Colours::white);
+        g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId).darker(.2f));
+        //g.setColour(juce::Colours::white);
         //g.drawText("Settings Menu", getLocalBounds(), juce::Justification::centredTop, true);
     }
 
@@ -65,7 +75,7 @@ public:
         }
         else if (type == SliderType::Speed) {
             slider.setNormalisableRange(logRange(0.1, 4.0));
-            slider.setDoubleClickReturnValue(true, 1.0);
+            slider.setDoubleClickReturnValue(true, 2.0);
         }
         
         
@@ -86,11 +96,13 @@ public:
         }
             };
 
+        /*
         if (type == SliderType::Speed) {
             slider.onValueChange = [this, &slider]() {
                 //e.updateVisualizerSettings(slider.getValue());
                 };
-        }
+                
+        }*/
 
         // Update on creation
         slider.updateText();
@@ -102,14 +114,20 @@ public:
         button.getToggleStateValue().referTo(value);
         button.setToggleable(true);
         button.setClickingTogglesState(true);
+        button.setColour(0x1000100, juce::Colour(34, 34, 59));
 
         updateButton(button);
         button.setToggleState(value.getValue(), dontSendNotification);
         
     }
 
-    void initLabel(juce::Label& label) {
-
+    void initLabel(juce::Label& label, juce::String text, juce::Justification justification = Justification::centredBottom) {
+        addAndMakeVisible(label);
+        label.setJustificationType(justification);
+        label.setText(text, NotificationType::dontSendNotification);
+        label.setInterceptsMouseClicks(false, false);
+        label.setColour(juce::Label::ColourIds::textColourId, juce::Colours::black);
+        label.setEditable(false, false, false);
     }
 
     void updateButton(juce::Button& button) {
@@ -127,7 +145,7 @@ public:
     void resized() override
     {
         auto bounds = getBounds().reduced(2);
-        auto sectionAmount = 6;
+        auto sectionAmount = 7;
         auto sectionHeight = bounds.getHeight() / sectionAmount;
         std::vector<juce::Rectangle<int>> sections;
         sections.clear();
@@ -135,10 +153,13 @@ public:
         for (int i = 0; i < sectionAmount; i++) {
             sections.push_back(bounds.removeFromTop(sectionHeight));
         }
-
-        waveformGainSlider.setBounds(sections[1]);
-        waveformSpeedSlider.setBounds(sections[3]);
-        waveformStereoButton.setBounds(sections[5]);
+        menuHeader.setBounds(sections[0]);
+        waveformGainLabel.setBounds(sections[1]);
+        waveformGainSlider.setBounds(sections[2]);
+        waveformSpeedLabel.setBounds(sections[3]);
+        waveformSpeedSlider.setBounds(sections[4]);
+        waveformStereoLabel.setBounds(sections[5]);
+        waveformStereoButton.setBounds(sections[6]);
     }
 
 private:
@@ -151,6 +172,11 @@ private:
 
     juce::Slider waveformSpeedSlider;
     juce::Value waveformSpeedValue;
+
+    juce::Label menuHeader;
+    juce::Label waveformGainLabel;
+    juce::Label waveformSpeedLabel;
+    juce::Label waveformStereoLabel;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SettingsMenu)
 };

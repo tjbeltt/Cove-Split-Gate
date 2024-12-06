@@ -45,7 +45,6 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
     //setLookAndFeel(&coveLNF);
     LookAndFeel::setDefaultLookAndFeel(&coveLNF);
     setColoursForLNF(coveLNF);
-    
 
     // Make sure that before the constructor has finished, you've set the
     // editor's size to whatever you need it to be.
@@ -60,17 +59,9 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
     hiddenVts.addParameterListener("waveformSpeed", this);
     hiddenVts.addParameterListener("waveformStereo", this);
 
-
-    audioVisualizerLow.setSamplesPerBlock(p.getBlockSize());
     audioVisualizerLow.setColours(activeColours[3], activeColours[4]);
-    
-    
-    //audioVisualizerHigh.setBufferSize(512);
-    audioVisualizerHigh.setSamplesPerBlock(p.getBlockSize());
     audioVisualizerHigh.setColours(activeColours[3], activeColours[4]);
 
-    addAndMakeVisible(audioVisualizerLow);
-    addAndMakeVisible(audioVisualizerHigh);
 
     audioVisualizerPostGateLow.setColours(juce::Colours::transparentWhite, juce::Colour(activeColours[0]));
     audioVisualizerPostGateHigh.setColours(juce::Colours::transparentWhite, juce::Colour(activeColours[0]));
@@ -78,11 +69,11 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
     audioVisualizerPostGateLow.setOpaque(false);
     audioVisualizerPostGateHigh.setOpaque(false);
 
-    audioVisualizerPostGateHigh.setSamplesPerBlock(p.getBlockSize());
-    audioVisualizerPostGateLow.setSamplesPerBlock(p.getBlockSize());
+    
 
-    addAndMakeVisible(audioVisualizerPostGateLow);
-    addAndMakeVisible(audioVisualizerPostGateHigh);
+    for (int i = 0; i < visualizers.size(); i++) {
+        addAndMakeVisible(visualizers[i]);
+    }
 
     updateVisualizerSettings(*hiddenVts.getRawParameterValue("waveformSpeed"));
     updateVisualizerSettings(isStereo);
@@ -259,15 +250,11 @@ void CoveSplitGateAudioProcessorEditor::showPersistentSettingsMenu(juce::Rectang
 }
 
 void CoveSplitGateAudioProcessorEditor::updateVisualizerSettings(double value) {
-    audioVisualizerLow.setBufferSize(globalBufferSize / value);
-    audioVisualizerHigh.setBufferSize(globalBufferSize / value);
-    audioVisualizerPostGateHigh.setBufferSize(globalBufferSize / value);
-    audioVisualizerPostGateLow.setBufferSize(globalBufferSize / value);
-
-    audioVisualizerLow.clear();
-    audioVisualizerHigh.clear();
-    audioVisualizerPostGateLow.clear();
-    audioVisualizerPostGateHigh.clear();
+    for (int i = 0; i < visualizers.size(); i++) {
+        visualizers[i]->setBufferSize(audioProcessor.getCBufferSize() / value);
+        visualizers[i]->setSamplesPerBlock(128);
+        visualizers[i]->clear();
+    }
 }
 
 void CoveSplitGateAudioProcessorEditor::updateVisualizerSettings(bool value) {
@@ -294,6 +281,7 @@ void CoveSplitGateAudioProcessorEditor::parameterChanged(const String& parameter
     }
 }
 
+// Deprecated call
 void CoveSplitGateAudioProcessorEditor::updateVisualizer(const juce::AudioBuffer<float>& buffer, GateBand band, PreOrPost when)
 { // update the visualizer with buffer sent from audio processor
     juce::AudioBuffer<float> tempBuffer(buffer);
@@ -328,17 +316,77 @@ void CoveSplitGateAudioProcessorEditor::updateVisualizer(const juce::AudioBuffer
 }
 
 
-juce::AudioBuffer<float> CoveSplitGateAudioProcessorEditor::convertToMono(juce::AudioBuffer<float>& stereoBuffer) {
-    // Check the number of channels in the stereo buffer
-    jassert(stereoBuffer.getNumChannels() >= 2); // Ensure it's at least stereo
+void CoveSplitGateAudioProcessorEditor::updateVisualizer(GateBand band, PreOrPost when)
+{
+    const size_t cBufferSize = 512;
+    if (when == PreOrPost::preGate) {
+        if (band == GateBand::LowBand) {
+            float leftChannel[cBufferSize] = { 0 };
+            float rightChannel[cBufferSize] = { 0 };
+            float* channels[] = { leftChannel, rightChannel };
+            size_t samplesRead = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::low, CoveSplitGateAudioProcessor::preGate).read(leftChannel, rightChannel, cBufferSize);
+            juce::AudioBuffer<float> tempBuffer(channels, 2, static_cast<int>(samplesRead));
 
-    juce::AudioBuffer<float> monoBuffer(1, stereoBuffer.getNumSamples()); // Instantiate monoBuffer
+            if (!isStereo) {
+                tempBuffer = convertToMono(tempBuffer);
+            }
+            audioVisualizerLow.pushBuffer(tempBuffer);
+            }
+
+        if (band == GateBand::HighBand) {
+
+            float leftChannel[cBufferSize] = { 0 };
+            float rightChannel[cBufferSize] = { 0 };
+            float* channels[] = { leftChannel, rightChannel };
+            size_t samplesRead = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::high, CoveSplitGateAudioProcessor::preGate).read(leftChannel, rightChannel, cBufferSize);
+            juce::AudioBuffer<float> tempBuffer(channels, 2, static_cast<int>(samplesRead));
+
+            if (!isStereo) {
+                tempBuffer = convertToMono(tempBuffer);
+            }
+            audioVisualizerHigh.pushBuffer(tempBuffer);
+        }
+    }
+    else if (when == PreOrPost::postGate)
+    {
+        if (band == GateBand::LowBand) {
+            float leftChannel[cBufferSize] = { 0 };
+            float rightChannel[cBufferSize] = { 0 };
+            float* channels[] = { leftChannel, rightChannel };
+            size_t samplesRead = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::low, CoveSplitGateAudioProcessor::postGate).read(leftChannel, rightChannel, cBufferSize);
+            juce::AudioBuffer<float> tempBuffer(channels, 2, static_cast<int>(samplesRead));
+
+            if (!isStereo) {
+                tempBuffer = convertToMono(tempBuffer);
+            }
+            audioVisualizerPostGateLow.pushBuffer(tempBuffer);
+        }
+        if (band == GateBand::HighBand) {
+            float leftChannel[cBufferSize] = { 0 };
+            float rightChannel[cBufferSize] = { 0 };
+            float* channels[] = { leftChannel, rightChannel };
+            size_t samplesRead = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::high, CoveSplitGateAudioProcessor::postGate).read(leftChannel, rightChannel, cBufferSize);
+            juce::AudioBuffer<float> tempBuffer(channels, 2, static_cast<int>(samplesRead));
+
+            if (!isStereo) {
+                tempBuffer = convertToMono(tempBuffer);
+            }
+            audioVisualizerPostGateHigh.pushBuffer(tempBuffer);
+        }
+    }
+}
+
+juce::AudioBuffer<float> CoveSplitGateAudioProcessorEditor::convertToMono(juce::AudioBuffer<float>& stereoBuffer) {
+                                                                                // Check the number of channels in the stereo buffer
+    jassert(stereoBuffer.getNumChannels() >= 2);                                // Ensure it's at least stereo
+
+    juce::AudioBuffer<float> monoBuffer(1, stereoBuffer.getNumSamples());       // Instantiate monoBuffer
 
     const int numSamples = stereoBuffer.getNumSamples();
-    auto* monoData = monoBuffer.getWritePointer(0); // Pointer to the mono channel data
+    auto* monoData = monoBuffer.getWritePointer(0);                             // Pointer to the mono channel data
 
-    const auto* leftChannel = stereoBuffer.getReadPointer(0); // Pointer to left channel
-    const auto* rightChannel = stereoBuffer.getReadPointer(1); // Pointer to right channel
+    const auto* leftChannel = stereoBuffer.getReadPointer(0);                   // Pointer to left channel
+    const auto* rightChannel = stereoBuffer.getReadPointer(1);                  // Pointer to right channel
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
@@ -477,7 +525,6 @@ void CoveSplitGateAudioProcessorEditor::paint (juce::Graphics& g)
     
     auto bgColour = getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
     auto bgGradient = juce::ColourGradient(bgColour, 0, logoBand.getBottom(), bgColour.brighter(), 0, logoBand.getY(),false);
-    //g.setColour(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId).darker(0.1f));
     
     g.setGradientFill(bgGradient);
     g.fillRect(logoBand);
@@ -490,12 +537,6 @@ void CoveSplitGateAudioProcessorEditor::paint (juce::Graphics& g)
 
     crossoverSVG.get()->setDrawableTransform(AffineTransform::translation(top.getCentre().translated( -(crossoverSVG.get()->getWidth() / 2), crossoverSVG.get()->getHeight() + 5)));
     crossoverSVG->draw(g, 1.f);
-
-    //g.drawFittedText ("Hello World!", getLocalBounds(), juce::Justification::centred, 1);
-    
-    // Debug
-    //g.setColour(juce::Colours::red);
-    //g.drawRect(debugRect);
 
     // Debug
     if (debug)
@@ -524,6 +565,7 @@ void CoveSplitGateAudioProcessorEditor::paint (juce::Graphics& g)
 
 
 void CoveSplitGateAudioProcessorEditor::timerCallback() {
+    // Metering
     lowMeterL.setLevel(audioProcessor.getRmsValue(_Channel::left, _Band::low));
     lowMeterR.setLevel(audioProcessor.getRmsValue(_Channel::right, _Band::low));
     highMeterL.setLevel(audioProcessor.getRmsValue(_Channel::left, _Band::high));
@@ -536,6 +578,12 @@ void CoveSplitGateAudioProcessorEditor::timerCallback() {
     auto highSliderValue = highThresholdSlider.getValue();
     highMeterL.setThresholdValue(highSliderValue);
     highMeterR.setThresholdValue(highSliderValue);
+
+    // Visualizers
+    updateVisualizer(GateBand::LowBand, PreOrPost::preGate);
+    updateVisualizer(GateBand::HighBand, PreOrPost::preGate);
+    updateVisualizer(GateBand::LowBand, PreOrPost::postGate);
+    updateVisualizer(GateBand::HighBand, PreOrPost::postGate);
 }
 
 void CoveSplitGateAudioProcessorEditor::resized()
@@ -661,7 +709,7 @@ void CoveSplitGateAudioProcessorEditor::resized()
     versionLabel.setBounds(logoBandRight);
 
     splitLogoButton.setBounds(logoBandLeft);
-    auto logoBandMiddleSize = logoBandMiddle.reduced(logoBandMiddle.getHeight() / 3);
+    auto logoBandMiddleSize = logoBandMiddle.reduced(logoBandMiddle.getWidth() / 3, logoBandMiddle.getHeight() / 3);
 
     advancedMenuButton.setSize(logoBandMiddleSize.getWidth(), logoBandMiddleSize.getHeight());
 
