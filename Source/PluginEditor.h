@@ -53,6 +53,8 @@ public:
 
     void updateVisualizer(GateBand band, PreOrPost when);
 
+    void updateVisualizer();
+
     void showPersistentSettingsMenu(juce::Rectangle<int> buttonPosition, juce::Rectangle<int> screenPosition);
 
     void updateVisualizerSettings(double value);
@@ -171,6 +173,8 @@ private:
     bool isStereo;
 
     std::vector<juce::Rectangle<int>> rectangles;
+
+    juce::AudioBuffer<float> lowPreBuffer{}, highPreBuffer{}, lowPostBuffer{}, highPostBuffer{};
 
     void setMeterStyle(Gui::Meter& meter, Gui::Meter::MeterStyle style, Gui::Meter::FillDirection direction);
     //void setButtonStyle(juce::Button& button);

@@ -114,7 +114,7 @@ private:
     juce::AudioBuffer<float> lowGateBuffer;
     juce::AudioBuffer<float> highGateBuffer;
     
-    const int cBufferSize = 512;
+    const int cBufferSize = 1024;
     SharedCircularBuffer cBuffer_LowPre, cBuffer_HighPre, cBuffer_LowPost, cBuffer_HighPost;
 
     LinearSmoothedValue<float> lowBandRMSLeft, lowBandRMSRight, highBandRMSLeft, highBandRMSRight;

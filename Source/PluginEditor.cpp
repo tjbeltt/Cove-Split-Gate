@@ -63,8 +63,8 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
     audioVisualizerHigh.setColours(activeColours[3], activeColours[4]);
 
 
-    audioVisualizerPostGateLow.setColours(juce::Colours::transparentWhite, juce::Colour(activeColours[0]));
-    audioVisualizerPostGateHigh.setColours(juce::Colours::transparentWhite, juce::Colour(activeColours[0]));
+    audioVisualizerPostGateLow.setColours(juce::Colours::transparentBlack, juce::Colour(activeColours[0].withAlpha(0.7f)));
+    audioVisualizerPostGateHigh.setColours(juce::Colours::transparentBlack, juce::Colour(activeColours[0].withAlpha(0.7f)));
 
     audioVisualizerPostGateLow.setOpaque(false);
     audioVisualizerPostGateHigh.setOpaque(false);
@@ -226,6 +226,11 @@ CoveSplitGateAudioProcessorEditor::~CoveSplitGateAudioProcessorEditor()
     LookAndFeel::setDefaultLookAndFeel(nullptr);
     hiddenVts.removeParameterListener("waveformSpeed", this);
     hiddenVts.removeParameterListener("waveformStereo", this);
+
+    lowPreBuffer.clear();
+    highPreBuffer.clear();
+    lowPostBuffer.clear();
+    highPostBuffer.clear();
 }
 
 int CoveSplitGateAudioProcessorEditor::getNumChannels() {
@@ -283,7 +288,8 @@ void CoveSplitGateAudioProcessorEditor::parameterChanged(const String& parameter
 
 // Deprecated call
 void CoveSplitGateAudioProcessorEditor::updateVisualizer(const juce::AudioBuffer<float>& buffer, GateBand band, PreOrPost when)
-{ // update the visualizer with buffer sent from audio processor
+{ 
+    // update the visualizer with buffer sent from audio processor
     juce::AudioBuffer<float> tempBuffer(buffer);
 
     if (!isStereo) {
@@ -315,8 +321,8 @@ void CoveSplitGateAudioProcessorEditor::updateVisualizer(const juce::AudioBuffer
 
 }
 
-
-void CoveSplitGateAudioProcessorEditor::updateVisualizer(GateBand band, PreOrPost when)
+// There seems to be some desync going on in this version of this function
+void CoveSplitGateAudioProcessorEditor::updateVisualizer(GateBand band, PreOrPost when) 
 {
     const size_t cBufferSize = 512;
     if (when == PreOrPost::preGate) {
@@ -374,6 +380,84 @@ void CoveSplitGateAudioProcessorEditor::updateVisualizer(GateBand band, PreOrPos
             audioVisualizerPostGateHigh.pushBuffer(tempBuffer);
         }
     }
+}
+
+void CoveSplitGateAudioProcessorEditor::updateVisualizer()
+{
+    /*
+    lowPreBuffer.clear();
+    highPreBuffer.clear();
+    lowPostBuffer.clear();
+    highPostBuffer.clear();
+
+    const size_t cBufferSize = 512;
+    float l_PreLow[cBufferSize] = { 0 };
+    float r_PreLow[cBufferSize] = { 0 };
+    float l_PreHigh[cBufferSize] = { 0 };
+    float r_PreHigh[cBufferSize] = { 0 };
+    float l_PostLow[cBufferSize] = { 0 };
+    float r_PostLow[cBufferSize] = { 0 };
+    float l_PostHigh[cBufferSize] = { 0 };
+    float r_PostHigh[cBufferSize] = { 0 };
+
+    float* pre_LowChannels[] = { l_PreLow, r_PreLow };
+    float* pre_HighChannels[] = { l_PreHigh, r_PreHigh };
+    float* post_LowChannels[] = { l_PostLow, r_PostLow };
+    float* post_HighChannels[] = { l_PostHigh, r_PostHigh };
+    
+
+    size_t samples_PreLow = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::low, CoveSplitGateAudioProcessor::preGate).read(l_PreLow, r_PreLow, cBufferSize);
+    size_t samples_PreHigh = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::high, CoveSplitGateAudioProcessor::preGate).read(l_PreHigh, r_PreHigh, cBufferSize);
+    size_t samples_PostLow = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::low, CoveSplitGateAudioProcessor::postGate).read(l_PostLow, r_PostLow, cBufferSize);
+    size_t samples_PostHigh = audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::high, CoveSplitGateAudioProcessor::postGate).read(l_PostHigh, r_PostHigh, cBufferSize);
+
+    lowPreBuffer.setDataToReferTo(pre_LowChannels, 2, static_cast<int>(samples_PreLow));
+    highPreBuffer.setDataToReferTo(pre_HighChannels, 2, static_cast<int>(samples_PreHigh));
+    lowPostBuffer.setDataToReferTo(post_LowChannels, 2, static_cast<int>(samples_PostLow));
+    highPostBuffer.setDataToReferTo(post_HighChannels, 2, static_cast<int>(samples_PostHigh));
+
+    if (!isStereo) {
+        lowPreBuffer = convertToMono(lowPreBuffer);
+        highPreBuffer = convertToMono(highPreBuffer);
+        lowPostBuffer = convertToMono(lowPostBuffer);
+        highPostBuffer = convertToMono(highPostBuffer);
+    }
+    
+    audioVisualizerLow.pushBuffer(lowPreBuffer);
+    audioVisualizerHigh.pushBuffer(highPreBuffer);
+    audioVisualizerPostGateLow.pushBuffer(lowPostBuffer);
+    audioVisualizerPostGateHigh.pushBuffer(highPostBuffer);
+    */
+
+    const size_t maxSamples = 512;
+    float leftData[maxSamples] = { 0 };
+    float rightData[maxSamples] = { 0 };
+
+    // Helper function to read and push buffer
+    auto readAndPush = [&](SharedCircularBuffer& buffer, AudioVisualiserComponent& vis) {
+        size_t samplesRead = buffer.read(leftData, rightData, maxSamples);
+        if (samplesRead > 0) {
+            const float* channels[] = { leftData, rightData };
+            AudioBuffer<float> tempBuffer(2, static_cast<int>(samplesRead));
+            tempBuffer.copyFrom(0, 0, leftData, static_cast<int>(samplesRead));
+            tempBuffer.copyFrom(1, 0, rightData, static_cast<int>(samplesRead));
+
+            if (!isStereo) {
+                tempBuffer = convertToMono(tempBuffer);
+            }
+            vis.pushBuffer(tempBuffer);
+        }
+    };
+
+    readAndPush(audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::low,
+        CoveSplitGateAudioProcessor::preGate), audioVisualizerLow);
+    readAndPush(audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::high,
+        CoveSplitGateAudioProcessor::preGate), audioVisualizerHigh);
+    readAndPush(audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::low,
+        CoveSplitGateAudioProcessor::postGate), audioVisualizerPostGateLow);
+    readAndPush(audioProcessor.getCircularBuffer(CoveSplitGateAudioProcessor::high,
+        CoveSplitGateAudioProcessor::postGate), audioVisualizerPostGateHigh);
+
 }
 
 juce::AudioBuffer<float> CoveSplitGateAudioProcessorEditor::convertToMono(juce::AudioBuffer<float>& stereoBuffer) {
@@ -580,10 +664,7 @@ void CoveSplitGateAudioProcessorEditor::timerCallback() {
     highMeterR.setThresholdValue(highSliderValue);
 
     // Visualizers
-    updateVisualizer(GateBand::LowBand, PreOrPost::preGate);
-    updateVisualizer(GateBand::HighBand, PreOrPost::preGate);
-    updateVisualizer(GateBand::LowBand, PreOrPost::postGate);
-    updateVisualizer(GateBand::HighBand, PreOrPost::postGate);
+    updateVisualizer();
 }
 
 void CoveSplitGateAudioProcessorEditor::resized()

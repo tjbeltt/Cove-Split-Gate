@@ -3,11 +3,13 @@
 <JUCERPROJECT id="xsDr5n" name="Split Gate" projectType="audioplug" useAppConfig="0"
               addUsingNamespaceToJuceHeader="0" displaySplashScreen="1" jucerFormatVersion="1"
               companyName="Cove" pluginFormats="buildAAX,buildAU,buildAUv3,buildStandalone,buildVST3"
-              pluginDesc="Dual Band Gate" pluginName="Split Gate" version="0.981"
+              pluginDesc="Dual Band Gate" pluginName="Split Gate" version="0.982"
               companyWebsite="www.covedsp.com" companyEmail="contact@covedsp.com"
               pluginAAXCategory="128,2" pluginVSTCategory="kPlugCategEffect">
   <MAINGROUP id="jWMVt6" name="Split Gate">
     <GROUP id="{16503CBC-4420-228A-2955-DBAFAD3BEDDA}" name="Source">
+      <FILE id="I4L8Hu" name="AudioBufferFIFO.h" compile="0" resource="0"
+            file="Source/AudioBufferFIFO.h"/>
       <FILE id="U5lGOk" name="SharedCircularBuffer.h" compile="0" resource="0"
             file="Source/SharedCircularBuffer.h"/>
       <FILE id="STGciC" name="SliderUtils.h" compile="0" resource="0" file="Source/SliderUtils.h"/>
