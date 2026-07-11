@@ -24,7 +24,7 @@ class Gate
 {
 public:
 	
-	void setParameters(const AudioProcessorValueTreeState& apvts, bool isListen, std::string threshold_str, std::string ratio_str, 
+	void setParameters(const AudioProcessorValueTreeState& apvts, bool isListen, std::string threshold_str, std::string ratio_str,
 		std::string attack_str, std::string release_str, std::string hold_str, std::string crossover_str, bool isLow = true)
 	{
 		parameters.threshold = apvts.getRawParameterValue(threshold_str)->load();
@@ -119,7 +119,7 @@ private:
 		}
 		else // gate closing
 		{
-			if (currentHold[channel] < (parameters.holdTime * (sampleRate * 0.001))) // -> hold for ms
+			if (currentHold[channel] < parameters.holdTime) // -> hold for ms (holdTime already in samples)
 			{
 				currentHold[channel]++;
 			}

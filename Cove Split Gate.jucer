@@ -2,10 +2,10 @@
 
 <JUCERPROJECT id="xsDr5n" name="Split Gate" projectType="audioplug" useAppConfig="0"
               addUsingNamespaceToJuceHeader="0" displaySplashScreen="1" jucerFormatVersion="1"
-              companyName="Cove" pluginFormats="buildAAX,buildAU,buildAUv3,buildStandalone,buildVST3"
-              pluginDesc="Dual Band Gate" pluginName="Split Gate" version="0.982"
-              companyWebsite="www.covedsp.com" companyEmail="contact@covedsp.com"
-              pluginAAXCategory="128,2" pluginVSTCategory="kPlugCategEffect">
+              companyName="Cove" pluginFormats="buildVST3" pluginDesc="Dual Band Gate"
+              pluginName="Split Gate" version="0.983" companyWebsite="www.covedsp.com"
+              companyEmail="contact@covedsp.com" pluginAAXCategory="128,2"
+              pluginVSTCategory="kPlugCategEffect">
   <MAINGROUP id="jWMVt6" name="Split Gate">
     <GROUP id="{16503CBC-4420-228A-2955-DBAFAD3BEDDA}" name="Source">
       <FILE id="I4L8Hu" name="AudioBufferFIFO.h" compile="0" resource="0"
@@ -84,8 +84,12 @@
   <EXPORTFORMATS>
     <VS2022 targetFolder="Builds/VisualStudio2022">
       <CONFIGURATIONS>
-        <CONFIGURATION isDebug="1" name="Debug" targetName="Cove Split Gate"/>
-        <CONFIGURATION isDebug="0" name="Release" targetName="Split Gate"/>
+        <CONFIGURATION isDebug="1" name="Debug" targetName="Cove Split Gate" enablePluginBinaryCopyStep="1"
+                       vst3BinaryLocation_x64="F:\General File Transfers\Plugins\Custom"
+                       vst3BinaryLocation_Win32="F:\General File Transfers\Plugins\Custom\x32"/>
+        <CONFIGURATION isDebug="0" name="Release" targetName="Split Gate" enablePluginBinaryCopyStep="1"
+                       vst3BinaryLocation_Win32="F:\General File Transfers\Plugins\Custom\x32"
+                       vst3BinaryLocation_x64="F:\General File Transfers\Plugins\Custom"/>
       </CONFIGURATIONS>
       <MODULEPATHS>
         <MODULEPATH id="juce_audio_basics" path="../../Juce Library/modules"/>

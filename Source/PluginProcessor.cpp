@@ -37,6 +37,11 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Defau
         return juce::String(double(x), 2, false);
         });
 
+    juce::AudioParameterFloatAttributes percentAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
+
+        return juce::String(((double(x) - 0.01) * 100), 2, false);
+        });
+
     auto timeAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
         if (x < 10) {
             return juce::String(x, 2) + juce::String(" ms");
@@ -61,25 +66,26 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Defau
 
     auto muteAttribute = AudioParameterBoolAttributes().withStringFromValueFunction([](auto x, auto) { return x ? "Mute" : "Disabled"; });
 
-    // Singular Parameters --------------------------------------------------------------------------------------------------------------------------------------------
+    // Parameters --------------------------------------------------------------------------------------------------------------------------------------------
     params.push_back(std::make_unique<AudioParameterFloat>("crossover", "Crossover Frequency", logRange(20.f, 20000.f), 633.f, frequencyAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("amount", "Amount", juce::NormalisableRange<float>(0.01f, 2.01f, 0.01f), 1.01f));
 
     // Band Parameters
     const char* bands[] = { "low", "high" };
     for (const auto& band : bands) {
-        
-        params.push_back(std::make_unique<AudioParameterBool>(band + std::string("Bypass"), band + std::string(" Bypass"), 
+
+        params.push_back(std::make_unique<AudioParameterBool>(band + std::string("Bypass"), band + std::string(" Bypass"),
             band == bands[0] ? 0 : 1, // Seperate default behaviors for each band's mute button
             bypassAttribute));
 
         params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Ratio"), band + std::string(" Ratio"), logRange(ratioLow, ratioHigh), 2.0f, ratioAttribute));
         params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Attack"), band + std::string(" Attack"), logRange(attackMsMin, attackMsMax), 1.f, timeAttribute));
         params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Release"), band + std::string(" Release"), logRange(releaseMsMin, releaseMsMax), 50.f, timeAttribute));
-        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Hold"), band + std::string(" Hold"), logRange(holdLow, holdHigh), 1.f, timeAttribute));
+        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Hold"), band + std::string(" Hold"), logRange(holdLow, holdHigh), 50.f, timeAttribute));
         params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Threshold"), band + std::string(" Threshold"), logRange(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f)), Decibels::decibelsToGain(-45.0f), thresholdAttribute));
         params.push_back(std::make_unique<AudioParameterBool>(band + std::string("Mute"), band + std::string(" Mute"), 0, muteAttribute));
     }
-    
+
     return { params.begin(), params.end() };
 }
 
@@ -329,6 +335,7 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     { fb = buffer; }
 
     // Set up Filter Buffers
+
     auto fb0Block = juce::dsp::AudioBlock<float>(filterBuffers[0]);
     auto fb1Block = juce::dsp::AudioBlock<float>(filterBuffers[1]);
     auto fb0Context = juce::dsp::ProcessContextReplacing<float>(fb0Block);
@@ -345,79 +352,9 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     fb0Context.getInputBlock().copyTo(lowGateBuffer);
     fb1Context.getInputBlock().copyTo(highGateBuffer);
 
-    //Metering
-    
-    {
-        auto sampleScaler = 0.1f; // amount of samples to skip for the rms value calculation. 0.5 == 50% of the sampleRate (or .5 seconds)
-        auto leniancyScalePercent = 1.3f; // value above current value to ignore updating current value. Ex: 1.25 = 125% of current value. Any value above 125%
-        // will be updated instantly, any value below will be smoothed to.
-
-        lowBandRMSLeft.skip(spec.sampleRate * sampleScaler);
-        lowBandRMSRight.skip(spec.sampleRate * sampleScaler);
-        highBandRMSLeft.skip(spec.sampleRate * sampleScaler);
-        highBandRMSRight.skip(spec.sampleRate * sampleScaler);
-        // Low Band
-        { 
-            // Smooth input low L meter
-            {
-                const auto value = Decibels::gainToDecibels(lowGateBuffer.getRMSLevel(0, 0, numSamples));
-                if (value <= (lowBandRMSLeft.getCurrentValue() * leniancyScalePercent))
-                    lowBandRMSLeft.setTargetValue(value);
-                else
-                    lowBandRMSLeft.setCurrentAndTargetValue(value);
-            }
-            // Smooth input low R meter
-            {
-                const auto value = Decibels::gainToDecibels(lowGateBuffer.getRMSLevel(1, 0, numSamples));
-                if (value <= (lowBandRMSRight.getCurrentValue() * leniancyScalePercent))
-                    lowBandRMSRight.setTargetValue(value);
-                else
-                    lowBandRMSRight.setCurrentAndTargetValue(value);
-            }
-        }
-        // High Band
-        { 
-            // Smooth input high L meter
-            {
-                const auto value = Decibels::gainToDecibels(highGateBuffer.getRMSLevel(0, 0, numSamples));
-                if (value < (highBandRMSLeft.getCurrentValue() * leniancyScalePercent))
-                    highBandRMSLeft.setTargetValue(value);
-                else
-                    highBandRMSLeft.setCurrentAndTargetValue(value);
-            }
-            // Smooth input high R meter
-            {
-                const auto value = Decibels::gainToDecibels(highGateBuffer.getRMSLevel(1, 0, numSamples));
-                if (value < (highBandRMSRight.getCurrentValue() * leniancyScalePercent))
-                    highBandRMSRight.setTargetValue(value);
-                else
-                    highBandRMSRight.setCurrentAndTargetValue(value);
-            }
-        }
-    } 
-    
-    // Waveform
-    
-    juce::AudioBuffer<float> tempLowGateBuffer(lowGateBuffer);
-    juce::AudioBuffer<float> tempHighGateBuffer(highGateBuffer);
-    float waveformGainValue = waveformGain->load();
-
-    if (waveformGain != nullptr) {
-        tempLowGateBuffer.applyGain(waveformGainValue);
-        tempHighGateBuffer.applyGain(waveformGainValue);
-    }
-
-    // Push to Circular Buffers
-    //cBuffer_LowPre.write(tempLowGateBuffer.getReadPointer(0), tempLowGateBuffer.getReadPointer(1) ? tempLowGateBuffer.getReadPointer(1) : tempLowGateBuffer.getReadPointer(0), buffer.getNumSamples()); // ternary to check if right channel exists.
-    //cBuffer_HighPre.write(tempHighGateBuffer.getReadPointer(0), tempHighGateBuffer.getReadPointer(1) ? tempHighGateBuffer.getReadPointer(1) : tempHighGateBuffer.getReadPointer(0), buffer.getNumSamples());
-
-    cBuffer_LowPre.write(tempLowGateBuffer.getArrayOfReadPointers()[0],
-        tempLowGateBuffer.getNumChannels() > 1 ? tempLowGateBuffer.getArrayOfReadPointers()[1] : tempLowGateBuffer.getArrayOfReadPointers()[0], numSamples);
-    cBuffer_HighPre.write(tempHighGateBuffer.getArrayOfReadPointers()[0],
-        tempHighGateBuffer.getNumChannels() > 1 ? tempHighGateBuffer.getArrayOfReadPointers()[1] : tempHighGateBuffer.getArrayOfReadPointers()[0], numSamples);
-
-
-    
+    // Capture pre-gate signal for the waveform visualizers before the gate mutates the buffers in place
+    juce::AudioBuffer<float> lowPreGateBuffer(lowGateBuffer);
+    juce::AudioBuffer<float> highPreGateBuffer(highGateBuffer);
 
     // Process Expanders
     if (*lowBypass > 0.5f) { lowGate.process(lowGateBuffer); }
@@ -425,6 +362,25 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
     fb0Context.getOutputBlock().copyFrom(lowGateBuffer);
     fb1Context.getOutputBlock().copyFrom(highGateBuffer);
+
+    // Push pre/post gate signals to the circular buffers the editor's waveform visualizers read from
+    {
+        const float waveformGainValue = waveformGain != nullptr ? waveformGain->load() : 1.0f;
+
+        auto pushToCircularBuffer = [numSamples, waveformGainValue](SharedCircularBuffer& cBuffer, const juce::AudioBuffer<float>& source)
+            {
+                juce::AudioBuffer<float> scaled(source);
+                scaled.applyGain(waveformGainValue);
+                const float* left = scaled.getReadPointer(0);
+                const float* right = scaled.getNumChannels() > 1 ? scaled.getReadPointer(1) : left;
+                cBuffer.write(left, right, numSamples);
+            };
+
+        pushToCircularBuffer(cBuffer_LowPre, lowPreGateBuffer);
+        pushToCircularBuffer(cBuffer_HighPre, highPreGateBuffer);
+        pushToCircularBuffer(cBuffer_LowPost, filterBuffers[0]);
+        pushToCircularBuffer(cBuffer_HighPost, filterBuffers[1]);
+    }
 
     buffer.clear();
 
@@ -438,6 +394,7 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         };
 
     
+    // If not muted, add band to output buffer
     if (*lowMute < 0.5f) {
         addFilterBand(buffer, filterBuffers[0]); // add low band to output buffer if mute is not enabled
         //if (waveformGain != nullptr) filterBuffers[0].applyGain(waveformGainValue);
@@ -446,25 +403,6 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         addFilterBand(buffer, filterBuffers[1]); // add high band to output buffer if mute is not enabled
         //if (waveformGain != nullptr) filterBuffers[1].applyGain(waveformGainValue);
     }
-
-    // Push to Circular Buffers
-    /*
-    cBuffer_LowPost.write(filterBuffers[0].getReadPointer(0), filterBuffers[0].getReadPointer(1) ? filterBuffers[0].getReadPointer(1) : filterBuffers[0].getReadPointer(0), buffer.getNumSamples());
-    cBuffer_HighPost.write(filterBuffers[1].getReadPointer(0), filterBuffers[1].getReadPointer(1) ? filterBuffers[1].getReadPointer(1) : filterBuffers[1].getReadPointer(0), buffer.getNumSamples());
-    */
-
-    juce::AudioBuffer<float> tempLowPostGateBuffer(filterBuffers[0]);
-    juce::AudioBuffer<float> tempHighPostGateBuffer(filterBuffers[1]);
-
-    if (waveformGain != nullptr) {
-        tempLowPostGateBuffer.applyGain(waveformGainValue);
-        tempHighPostGateBuffer.applyGain(waveformGainValue);
-    }
-
-    cBuffer_LowPost.write(tempLowPostGateBuffer.getArrayOfReadPointers()[0],
-        tempLowPostGateBuffer.getNumChannels() > 1 ? tempLowPostGateBuffer.getArrayOfReadPointers()[1] : tempLowPostGateBuffer.getArrayOfReadPointers()[0], numSamples);
-    cBuffer_HighPre.write(tempHighPostGateBuffer.getArrayOfReadPointers()[0],
-        tempHighPostGateBuffer.getNumChannels() > 1 ? tempHighPostGateBuffer.getArrayOfReadPointers()[1] : tempHighPostGateBuffer.getArrayOfReadPointers()[0], numSamples);
 }
 
 float CoveSplitGateAudioProcessor::getRmsValue(Channel channel, Band band) const

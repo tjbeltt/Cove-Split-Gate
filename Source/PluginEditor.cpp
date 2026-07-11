@@ -592,7 +592,7 @@ void CoveSplitGateAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white);
     g.setFont (15.0f);
 
-    auto area = getBounds();
+    auto area = getLocalBounds();
     auto verticalSegment = area.getHeight() / 8;
     auto logoBand = area.removeFromTop(verticalSegment);
     auto top = area.removeFromTop(verticalSegment);
@@ -670,7 +670,7 @@ void CoveSplitGateAudioProcessorEditor::timerCallback() {
 void CoveSplitGateAudioProcessorEditor::resized()
 {
     rectangles.clear();
-    auto area = getBounds();
+    auto area = getLocalBounds();
     auto verticalSegment = area.getHeight() / 8;
 
     auto logoBand = area.removeFromTop(verticalSegment);
@@ -754,8 +754,8 @@ void CoveSplitGateAudioProcessorEditor::resized()
     highHoldSlider.setBounds(rightComponents[startingPos + 4]);
 
     // Labels
-    auto textTop = getBounds().removeFromTop(verticalSegment);
-    auto bottomText = getBounds().removeFromBottom(verticalSegment * jmax(amountOfLeftComponents, amountOfRightComponents));
+    auto textTop = getLocalBounds().removeFromTop(verticalSegment);
+    auto bottomText = getLocalBounds().removeFromBottom(verticalSegment * jmax(amountOfLeftComponents, amountOfRightComponents));
     auto heightTextComponents = bottomText.getHeight() / (jmax(amountOfLeftComponents, amountOfRightComponents) * 2);
     std::array <juce::Rectangle<int>, jmax(amountOfLeftComponents, amountOfRightComponents) * 2> textComponents;
     for (int i = 0; i < textComponents.size(); i++) {
@@ -784,7 +784,7 @@ void CoveSplitGateAudioProcessorEditor::resized()
     //lowMuteButton.setBounds(bottomLeft.getX(), bottomLeft.getY(), 50,25);
     //lowMuteButton.setCentrePosition(bottomLeft.getCentre());
     coveLogoButton.setBounds(logoBandRight.reduced(20));
-    coveLogoButton.setTopRightPosition(getBounds().getRight(), 0);
+    coveLogoButton.setTopRightPosition(getLocalBounds().getRight(), 0);
     coveLogoButton.setCentrePosition(coveLogoButton.getBounds().getCentreX(), logoBandMiddle.getCentreY());
 
     versionLabel.setBounds(logoBandRight);

@@ -169,7 +169,7 @@ private:
 
     std::vector<juce::AudioVisualiserComponent*> visualizers = { &audioVisualizerLow, &audioVisualizerHigh, &audioVisualizerPostGateLow, &audioVisualizerPostGateHigh };
 
-    bool debug = false;
+    bool debug = false; // draws bounding rectangles in paint() to visualize layout regions
     bool isStereo;
 
     std::vector<juce::Rectangle<int>> rectangles;
