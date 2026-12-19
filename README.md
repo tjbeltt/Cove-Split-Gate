@@ -10,7 +10,7 @@
  ## There are 6 basic parameters for each gate:
 
  ### Threshold
- What level the gate should start decreasing volume at. Hold Shift and Drag to separate the thresholds for each band.
+ What level the gate should start decreasing volume at. Hold Shift and Drag to separate the thresholds for each band. Shift and Double Click to relink the band's thresholds.
 
  ### Ratio
  How much the gate should decrease the level in the high band (higher ratio = more volume loss)
