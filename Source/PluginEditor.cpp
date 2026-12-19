@@ -9,6 +9,13 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+namespace
+{
+    // Shift-drag uses the same dB-per-pixel as the main threshold knob (its drag sensitivity is 250 px for the full range)
+    constexpr float thresholdSpanDb = 92.0f;        // -80 .. +12
+    constexpr float thresholdDragPixels = 250.0f;
+}
+
 //==============================================================================
 CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGateAudioProcessor& p)
     : AudioProcessorEditor(&p), audioProcessor(p), vts(p.getVts(false)),
@@ -16,6 +23,7 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
     lowMuteAttach(*vts.getParameter("lowMute"), lowMuteButton),
     highMuteAttach(*vts.getParameter("highMute"), highMuteButton),
     thresholdAttach(*vts.getParameter("threshold"), thresholdSlider),
+    lowOffsetAttach(*vts.getParameter("lowThresholdOffset"), [this](float v) { currentOffset = v; updateSplitDisplay(); }),
     ratioAttach(*vts.getParameter("ratio"), ratioSlider),
     cleanupAttach(*vts.getParameter("cleanup"), cleanupSlider),
     attackAttach(*vts.getParameter("attack"), attackSlider),
@@ -40,6 +48,23 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
 
     // Knobs
     styleKnob(thresholdSlider, thresholdLabel, KnobSize::Big);
+
+    // Shift + drag: move the low band's threshold relative to the shared one (second thumb)
+    setLabelStyle(splitHintLabel, Justification::centred, 11.0f);
+    thresholdSlider.onValueChange = [this]() { updateSplitDisplay(); };
+    thresholdSlider.onSplitStart = [this]() { lowOffsetAttach.beginGesture(); };
+    thresholdSlider.onSplitDrag = [this](float pixels)
+    {
+        const float mainDb = static_cast<float>(thresholdSlider.getValue());
+        const float lowestOffset = static_cast<float>(thresholdSlider.getMinimum()) - mainDb;  // keeps the low band inside the knob's range
+        const float highestOffset = static_cast<float>(thresholdSlider.getMaximum()) - mainDb;
+        const float newOffset = juce::jlimit(lowestOffset, highestOffset,
+            currentOffset + pixels * (thresholdSpanDb / thresholdDragPixels));
+        lowOffsetAttach.setValueAsPartOfGesture(newOffset);
+    };
+    thresholdSlider.onSplitEnd = [this]() { lowOffsetAttach.endGesture(); };
+    thresholdSlider.onSplitReset = [this]() { lowOffsetAttach.setValueAsCompleteGesture(0.0f); };
+    lowOffsetAttach.sendInitialUpdate();
     styleKnob(cleanupSlider, cleanupLabel, KnobSize::Medium);
     styleKnob(ratioSlider, ratioLabel, KnobSize::Medium);
     styleKnob(attackSlider, attackLabel, KnobSize::Small);
@@ -68,7 +93,7 @@ CoveSplitGateAudioProcessorEditor::CoveSplitGateAudioProcessorEditor(CoveSplitGa
         link.launchInDefaultBrowser();
         };
 
-    setSize(440, 470);
+    setSize(440, 486);
 
     startTimerHz(30); // gain reduction ring refresh
 }
@@ -212,6 +237,34 @@ void CoveSplitGateAudioProcessorEditor::timerCallback() {
                      audioProcessor.getGainReductionDb(CoveSplitGateAudioProcessor::high));
 }
 
+void CoveSplitGateAudioProcessorEditor::updateSplitDisplay()
+{
+    auto& props = thresholdSlider.getProperties();
+
+    if (std::abs(currentOffset) > 0.05f)
+    {
+        const auto lowBandColour = activeColours[2].darker(0.15f);
+        const double lowDb = juce::jlimit(thresholdSlider.getMinimum(), thresholdSlider.getMaximum(),
+                                          thresholdSlider.getValue() + currentOffset);
+
+        props.set("secondThumbPos", thresholdSlider.valueToProportionOfLength(lowDb));
+        props.set("secondThumbColour", static_cast<juce::int64>(lowBandColour.getARGB()));
+
+        splitHintLabel.setText("Low " + juce::String(lowDb, 1) + " dB   |   Shift + double-click to relink", juce::dontSendNotification);
+        splitHintLabel.setColour(Label::textColourId, lowBandColour);
+    }
+    else
+    {
+        props.remove("secondThumbPos");
+        props.remove("secondThumbColour");
+
+        splitHintLabel.setText("Shift + drag to split the low band", juce::dontSendNotification);
+        splitHintLabel.setColour(Label::textColourId, activeColours[4].withAlpha(0.5f));
+    }
+
+    thresholdSlider.repaint();
+}
+
 void CoveSplitGateAudioProcessorEditor::layoutKnob(juce::Slider& slider, juce::Label& label, juce::Rectangle<int> area)
 {
     label.setBounds(area.removeFromBottom(18));
@@ -261,6 +314,7 @@ void CoveSplitGateAudioProcessorEditor::resized()
     auto centre = row;
 
     // Centre column: label under the knob; the knob is inset so the gain reduction ring has room around it
+    splitHintLabel.setBounds(centre.removeFromBottom(16).withSizeKeepingCentre(280, 16));
     thresholdLabel.setBounds(centre.removeFromBottom(18));
     const auto ringArea = centre;
     thresholdSlider.setBounds(ringArea.reduced(16));

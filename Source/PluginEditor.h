@@ -12,6 +12,7 @@
 #include "PluginProcessor.h"
 #include "CoveLookAndFeel.h"
 #include "GainReductionRing.h"
+#include "ThresholdKnob.h"
 
 //==============================================================================
 /**
@@ -19,6 +20,7 @@
       header      - Split Gate logo | Cove logo
       crossover   - Mute LOW | crossover slider | Mute HIGH
       main knobs  - Cleanup (low end) | big linked Threshold with gain reduction ring | Ratio (high band)
+                    (Shift + drag on Threshold splits the low band off with a second thumb)
       small knobs - Attack | Release
 */
 class CoveSplitGateAudioProcessorEditor  :  public juce::AudioProcessorEditor,
@@ -43,6 +45,7 @@ private:
     void setLabelStyle(juce::Label& label, juce::Justification justification, float fontSize = 14.0f);
     void styleMuteButton(juce::TextButton& button, juce::Colour outline);
     void layoutKnob(juce::Slider& slider, juce::Label& label, juce::Rectangle<int> area);
+    void updateSplitDisplay();
 
     // Knob sweep, shared by the rotary sliders and the gain reduction ring
     static constexpr float rotaryStart = juce::MathConstants<float>::pi * 1.2f;
@@ -73,8 +76,12 @@ private:
     juce::ButtonParameterAttachment highMuteAttach;
 
     // Linked controls
-    juce::Slider thresholdSlider;
+    ThresholdKnob thresholdSlider;
     juce::SliderParameterAttachment thresholdAttach;
+
+    // Low band threshold offset (Shift + drag on the threshold knob)
+    juce::ParameterAttachment lowOffsetAttach;
+    float currentOffset = 0.0f;
 
     juce::Slider ratioSlider;
     juce::SliderParameterAttachment ratioAttach;
@@ -97,6 +104,7 @@ private:
     juce::Label attackLabel{"AttackLabel", "Attack"};
     juce::Label releaseLabel{"ReleaseLabel", "Release"};
     juce::Label crossoverLabel{"CrossoverLabel", "Crossover"};
+    juce::Label splitHintLabel{"SplitHintLabel", ""};
     juce::Label versionLabel{"VersionLabel", JucePlugin_VersionString};
 
     // Artwork

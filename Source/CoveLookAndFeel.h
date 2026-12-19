@@ -48,21 +48,42 @@ public:
             g.strokePath(valueArc, PathStrokeType(lineW, PathStrokeType::curved, PathStrokeType::rounded));
         }
 
-        Point<float> thumbPoint(bounds.getCentreX() + arcRadius * std::cos(toAngle - MathConstants<float>::halfPi),
-            bounds.getCentreY() + arcRadius * std::sin(toAngle - MathConstants<float>::halfPi));
-        Line<float> thumbLine(bounds.getCentre(), thumbPoint);
-        auto newStart = thumbLine.getPointAlongLineProportionally(.9f);
-        auto newEnd = thumbLine.getPointAlongLineProportionally(1.1f);
-        thumbLine.setStart(newStart);
-        thumbLine.setEnd(newEnd);
+        auto drawThumb = [&](float angle, juce::Colour colour)
+        {
+            Point<float> thumbPoint(bounds.getCentreX() + arcRadius * std::cos(angle - MathConstants<float>::halfPi),
+                bounds.getCentreY() + arcRadius * std::sin(angle - MathConstants<float>::halfPi));
+            Line<float> thumbLine(bounds.getCentre(), thumbPoint);
+            auto newStart = thumbLine.getPointAlongLineProportionally(.9f);
+            auto newEnd = thumbLine.getPointAlongLineProportionally(1.1f);
+            thumbLine.setStart(newStart);
+            thumbLine.setEnd(newEnd);
 
-        Path thumbPath;
-        thumbPath.addLineSegment(thumbLine, thumbW);
+            Path thumbPath;
+            thumbPath.addLineSegment(thumbLine, thumbW);
 
+            g.setColour(colour);
+            g.strokePath(thumbPath, PathStrokeType(thumbW, PathStrokeType::curved, PathStrokeType::EndCapStyle::square));
+        };
 
-        g.setColour(slider.findColour(Slider::thumbColourId));
-        //g.fillEllipse(Rectangle<float>(thumbWidth, thumbWidth).withCentre(thumbPoint));
-        g.strokePath(thumbPath, PathStrokeType(thumbW, PathStrokeType::curved, PathStrokeType::EndCapStyle::square));
+        // Optional second thumb: the editor sets these component properties while the two bands' thresholds
+        // are split. It is drawn first so the main thumb sits on top of it, which is why it appears to slide
+        // out from behind the main thumb.
+        if (slider.getProperties().contains("secondThumbPos"))
+        {
+            const float secondPos = jlimit(0.0f, 1.0f, static_cast<float>((double)slider.getProperties()["secondThumbPos"]));
+            const float secondAngle = rotaryStartAngle + secondPos * (rotaryEndAngle - rotaryStartAngle);
+            const auto secondColour = juce::Colour(static_cast<juce::uint32>((juce::int64)slider.getProperties()["secondThumbColour"]));
+
+            Path linkArc;
+            linkArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), arcRadius, arcRadius, 0.0f,
+                jmin(toAngle, secondAngle), jmax(toAngle, secondAngle), true);
+            g.setColour(secondColour);
+            g.strokePath(linkArc, PathStrokeType(lineW * 0.45f, PathStrokeType::curved, PathStrokeType::rounded));
+
+            drawThumb(secondAngle, secondColour);
+        }
+
+        drawThumb(toAngle, slider.findColour(Slider::thumbColourId));
     }
 
     void drawLinearSlider(Graphics& g, int x, int y, int width, int height,

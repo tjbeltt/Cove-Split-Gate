@@ -100,6 +100,7 @@ private:
     // Linked controls: one set drives both bands
     std::atomic<float>* crossoverParam = nullptr;
     std::atomic<float>* thresholdParam = nullptr;
+    std::atomic<float>* lowThresholdOffsetParam = nullptr; // dB added to the shared threshold for the LOW band only
     std::atomic<float>* ratioParam = nullptr;
     std::atomic<float>* cleanupParam = nullptr;
     std::atomic<float>* attackParam = nullptr;

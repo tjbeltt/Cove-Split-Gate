@@ -61,6 +61,10 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Defau
         return juce::String(x, 1) + " dB";
         });
 
+    auto offsetAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
+        return juce::String(x > 0.0f ? "+" : "") + juce::String(x, 1) + " dB";
+        });
+
     auto ratioAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
         return juce::String(double(x), 1, false) + ":1";
         });
@@ -76,6 +80,10 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Defau
 
     // Threshold is stored in dB (linear in dB): fully left = -80 dB, fully right = +12 dB
     params.push_back(std::make_unique<AudioParameterFloat>("threshold", "Threshold", juce::NormalisableRange<float>(-80.f, 12.f, 0.1f), -45.f, thresholdAttribute));
+
+    // Low band threshold = shared threshold + this offset (clamped to the threshold range).
+    // 0 dB = bands linked, which is the default.
+    params.push_back(std::make_unique<AudioParameterFloat>("lowThresholdOffset", "Low Threshold Offset", juce::NormalisableRange<float>(-92.f, 92.f, 0.1f), 0.f, offsetAttribute));
     params.push_back(std::make_unique<AudioParameterFloat>("ratio", "Ratio", logRange(ratioLow, ratioHigh), 2.0f, ratioAttribute));
     params.push_back(std::make_unique<AudioParameterFloat>("cleanup", "Cleanup", juce::NormalisableRange<float>(0.f, 100.f, 0.1f), 0.f, cleanupAttribute));
     params.push_back(std::make_unique<AudioParameterFloat>("attack", "Attack", logRange(attackMsMin, attackMsMax), 1.f, timeAttribute));
@@ -118,6 +126,7 @@ CoveSplitGateAudioProcessor::CoveSplitGateAudioProcessor()
     // set global parameters with value from vts
     crossoverParam = vts.getRawParameterValue("crossover");
     thresholdParam = vts.getRawParameterValue("threshold");
+    lowThresholdOffsetParam = vts.getRawParameterValue("lowThresholdOffset");
     ratioParam = vts.getRawParameterValue("ratio");
     cleanupParam = vts.getRawParameterValue("cleanup");
     attackParam = vts.getRawParameterValue("attack");
@@ -335,14 +344,17 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     // Set Gate Params
     // Both bands share threshold / attack / release. The high band uses Ratio directly;
     // the low band sits at 1:1 until Cleanup raises it.
-    const float thresholdGain = Decibels::decibelsToGain(thresholdParam->load());
+    const float thresholdDb = thresholdParam->load();
+    const float lowThresholdDb = juce::jlimit(-80.0f, 12.0f, thresholdDb + lowThresholdOffsetParam->load());
+    const float thresholdGain = Decibels::decibelsToGain(thresholdDb);
+    const float lowThresholdGain = Decibels::decibelsToGain(lowThresholdDb);
     const float attackMs = attackParam->load();
     const float releaseMs = releaseParam->load();
     const float highRatioValue = ratioParam->load();
     const float cleanupAmount = juce::jlimit(0.0f, 1.0f, cleanupParam->load() / 100.0f);
     const float lowRatioValue = 1.0f + std::pow(cleanupAmount, cleanupCurve) * (cleanupMaxRatio - 1.0f);
 
-    lowGate.setParameters(thresholdGain, lowRatioValue, attackMs, releaseMs, fixedHoldMs);
+    lowGate.setParameters(lowThresholdGain, lowRatioValue, attackMs, releaseMs, fixedHoldMs);
     highGate.setParameters(thresholdGain, highRatioValue, attackMs, releaseMs, fixedHoldMs);
 
     // Process Filters

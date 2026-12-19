@@ -3,7 +3,7 @@
 <JUCERPROJECT id="xsDr5n" name="Split Gate" projectType="audioplug" useAppConfig="0"
               addUsingNamespaceToJuceHeader="0" displaySplashScreen="1" jucerFormatVersion="1"
               companyName="Cove" pluginFormats="buildVST3" pluginDesc="Dual Band Gate"
-              pluginName="Split Gate" version="0.986" companyWebsite="www.covedsp.com"
+              pluginName="Split Gate" version="0.987" companyWebsite="www.covedsp.com"
               companyEmail="contact@covedsp.com" pluginAAXCategory="128,2"
               pluginVSTCategory="kPlugCategEffect">
   <MAINGROUP id="jWMVt6" name="Split Gate">
@@ -49,6 +49,7 @@
               file="Source/TransparentVisualizer.h"/>
         <FILE id="pO3c4d" name="SettingsMenu.h" compile="0" resource="0" file="Source/SettingsMenu.h"/>
         <FILE id="Z4imfG" name="Meter.h" compile="0" resource="0" file="Source/Meter.h"/>
+        <FILE id="GnTV1J" name="ThresholdKnob.h" compile="0" resource="0" file="Source/ThresholdKnob.h"/>
         <FILE id="gmeKI7" name="DummyProcessor.cpp" compile="1" resource="0"
               file="Source/DummyProcessor.cpp"/>
         <FILE id="q1P5cF" name="DummyProcessor.h" compile="0" resource="0"
