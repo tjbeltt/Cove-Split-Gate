@@ -36,6 +36,12 @@ public:
         postGate
     };
 
+    // Tuning for the "Cleanup" control. Cleanup (0-100 %) raises the LOW band's ratio from 1:1
+    // (no expansion) toward cleanupMaxRatio, following a cubic curve so the first half of the
+    // knob is very gentle.
+    static constexpr float cleanupMaxRatio = 8.0f;
+    static constexpr float cleanupCurve = 3.0f;
+    static constexpr float fixedHoldMs = 50.0f; // Hold is no longer user-facing
 
     //==============================================================================
     CoveSplitGateAudioProcessor();
@@ -75,6 +81,9 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     float getRmsValue(Channel channel, Band band) const;
+
+    // Current gain reduction in dB (0 = none), updated every audio block, for the editor's ring meter
+    float getGainReductionDb(Band band) const;
     AudioProcessorValueTreeState& getVts(bool shouldReturnHiddenVTS);
 
     SharedCircularBuffer& getCircularBuffer(Band band, PreOrPost when);
@@ -84,36 +93,30 @@ public:
 private:
     ProcessSpec spec;
     AudioProcessorValueTreeState vts;
-    
+
     DummyProcessorAudioProcessor dummyProcessor; // Processor to use in hidden apvts to store gui elements
     AudioProcessorValueTreeState hiddenVts;
 
+    // Linked controls: one set drives both bands
     std::atomic<float>* crossoverParam = nullptr;
-    std::atomic<float>* lowRatio = nullptr;
-    std::atomic<float>* lowBypass = nullptr;
-    std::atomic<float>* lowAttack = nullptr;
-    std::atomic<float>* lowHold = nullptr;
-    std::atomic<float>* lowRelease = nullptr;
-    std::atomic<float>* lowThreshold = nullptr;
+    std::atomic<float>* thresholdParam = nullptr;
+    std::atomic<float>* ratioParam = nullptr;
+    std::atomic<float>* cleanupParam = nullptr;
+    std::atomic<float>* attackParam = nullptr;
+    std::atomic<float>* releaseParam = nullptr;
     std::atomic<float>* lowMute = nullptr;
-
-    std::atomic<float>* highBypass = nullptr;
-    std::atomic<float>* highAttack = nullptr;
-    std::atomic<float>* highRelease = nullptr;
-    std::atomic<float>* highRatio = nullptr;
-    std::atomic<float>* highHold = nullptr;
-    std::atomic<float>* highThreshold = nullptr;
     std::atomic<float>* highMute = nullptr;
 
     std::atomic<float>* waveformGain = nullptr;
 
+    std::atomic<float> lowGainReductionDb{ 0.0f }, highGainReductionDb{ 0.0f };
+
     LinkwitzRileyFilter<float> lp, hp;
-    //NoiseGate<float> lowGate, highGate;
     Gate lowGate, highGate;
     std::array<AudioBuffer<float>, 2> filterBuffers;
     juce::AudioBuffer<float> lowGateBuffer;
     juce::AudioBuffer<float> highGateBuffer;
-    
+
     const int cBufferSize = 1024;
     SharedCircularBuffer cBuffer_LowPre, cBuffer_HighPre, cBuffer_LowPost, cBuffer_HighPost;
 

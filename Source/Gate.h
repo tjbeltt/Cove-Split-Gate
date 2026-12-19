@@ -50,6 +50,20 @@ public:
 		parameters.listen = isListen;
 	}
 	
+	// Direct-value overload: the plugin's linked controls drive both bands, so no APVTS lookups here
+	void setParameters(float thresholdGain, float ratio, float attackMs, float releaseMs, float holdMs)
+	{
+		parameters.threshold = thresholdGain;
+		parameters.ratio = ratio;
+		parameters.attackTime = 1.0f - std::exp(-1.0f / static_cast<float>(sampleRate * (attackMs / 1000.0f)));
+		parameters.releaseTime = 1.0f - std::exp(-1.0f / static_cast<float>(sampleRate * (releaseMs / 1000.0f)));
+		parameters.holdTime = static_cast<int>(std::round(holdMs * sampleRate * 0.001));
+		parameters.hpfFreq = 0.0f;
+		parameters.lpfFreq = 20000.0f;
+		parameters.filterEnable = false;
+		parameters.listen = false;
+	}
+
 	// Additional functions
 
 	void prepare(double newSampleRate, int maxBlockSize)

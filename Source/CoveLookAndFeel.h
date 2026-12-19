@@ -29,7 +29,7 @@ public:
 
         auto radius = jmin(bounds.getWidth(), bounds.getHeight()) / 2.0f;
         auto toAngle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
-        auto lineW = jmin(8.0f, radius * 0.5f);
+        auto lineW = jlimit(3.0f, 10.0f, radius * 0.14f); // scales with knob size so small knobs stay slim
         auto thumbW = radius * .08f;
         auto arcRadius = radius - lineW * 0.5f;
 

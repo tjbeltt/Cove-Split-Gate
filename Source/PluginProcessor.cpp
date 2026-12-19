@@ -20,26 +20,29 @@ float calcLogSkew(float min, float max) // skew factor algorithm from jucestepby
 }
 
 AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Default parameter layout
-    // Parameter Variables
+    // One linked set of controls drives both bands.
+    // (Parameter IDs changed from the old per-band layout, so sessions saved with the old UI will load at defaults.)
     auto attackMsMin = .3f;
     auto attackMsMax = 200.f;
     auto releaseMsMin = 30.f;
     auto releaseMsMax = 500.f;
     auto ratioLow = 1.0f;
     auto ratioHigh = 30.0f;
-    auto holdLow = 1.0f;
-    auto holdHigh = 50.f;
 
     std::vector < std::unique_ptr<RangedAudioParameter>> params;
 
     // Attributes -------------------------------------------------------------------------------------------------------------------------------------------------
-    juce::AudioParameterFloatAttributes frequencyAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
-        return juce::String(double(x), 2, false);
-        });
-
-    juce::AudioParameterFloatAttributes percentAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
-
-        return juce::String(((double(x) - 0.01) * 100), 2, false);
+    auto frequencyAttribute = AudioParameterFloatAttributes()
+        .withStringFromValueFunction([](auto x, auto) {
+            if (x < 1000.0f)
+                return juce::String(juce::roundToInt(x)) + " Hz";
+            return juce::String(x / 1000.0f, 2) + " kHz";
+        })
+        .withValueFromStringFunction([](const juce::String& text) {
+            float v = text.getFloatValue();
+            if (text.containsIgnoreCase("k"))
+                v *= 1000.0f;
+            return v;
         });
 
     auto timeAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
@@ -55,36 +58,31 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout() { // Defau
         });
 
     auto thresholdAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
-        auto thresholdString = Decibels::toString(Decibels::gainToDecibels(x), 2, -80.f, false);
-        return thresholdString + " dB"; });
-
-    auto bypassAttribute = AudioParameterBoolAttributes().withStringFromValueFunction([](auto x, auto) { return x ? "On" : "Off"; });
+        return juce::String(x, 1) + " dB";
+        });
 
     auto ratioAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
-        return juce::String(double(x), 2, false);
+        return juce::String(double(x), 1, false) + ":1";
+        });
+
+    auto cleanupAttribute = AudioParameterFloatAttributes().withStringFromValueFunction([](auto x, auto) {
+        return juce::String(juce::roundToInt(x)) + " %";
         });
 
     auto muteAttribute = AudioParameterBoolAttributes().withStringFromValueFunction([](auto x, auto) { return x ? "Mute" : "Disabled"; });
 
     // Parameters --------------------------------------------------------------------------------------------------------------------------------------------
     params.push_back(std::make_unique<AudioParameterFloat>("crossover", "Crossover Frequency", logRange(20.f, 20000.f), 633.f, frequencyAttribute));
-    params.push_back(std::make_unique<AudioParameterFloat>("amount", "Amount", juce::NormalisableRange<float>(0.01f, 2.01f, 0.01f), 1.01f));
 
-    // Band Parameters
-    const char* bands[] = { "low", "high" };
-    for (const auto& band : bands) {
+    // Threshold is stored in dB (linear in dB): fully left = -80 dB, fully right = +12 dB
+    params.push_back(std::make_unique<AudioParameterFloat>("threshold", "Threshold", juce::NormalisableRange<float>(-80.f, 12.f, 0.1f), -45.f, thresholdAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("ratio", "Ratio", logRange(ratioLow, ratioHigh), 2.0f, ratioAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("cleanup", "Cleanup", juce::NormalisableRange<float>(0.f, 100.f, 0.1f), 0.f, cleanupAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("attack", "Attack", logRange(attackMsMin, attackMsMax), 1.f, timeAttribute));
+    params.push_back(std::make_unique<AudioParameterFloat>("release", "Release", logRange(releaseMsMin, releaseMsMax), 50.f, timeAttribute));
 
-        params.push_back(std::make_unique<AudioParameterBool>(band + std::string("Bypass"), band + std::string(" Bypass"),
-            band == bands[0] ? 0 : 1, // Seperate default behaviors for each band's mute button
-            bypassAttribute));
-
-        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Ratio"), band + std::string(" Ratio"), logRange(ratioLow, ratioHigh), 2.0f, ratioAttribute));
-        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Attack"), band + std::string(" Attack"), logRange(attackMsMin, attackMsMax), 1.f, timeAttribute));
-        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Release"), band + std::string(" Release"), logRange(releaseMsMin, releaseMsMax), 50.f, timeAttribute));
-        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Hold"), band + std::string(" Hold"), logRange(holdLow, holdHigh), 50.f, timeAttribute));
-        params.push_back(std::make_unique<AudioParameterFloat>(band + std::string("Threshold"), band + std::string(" Threshold"), logRange(Decibels::decibelsToGain(-80.f), Decibels::decibelsToGain(12.0f)), Decibels::decibelsToGain(-45.0f), thresholdAttribute));
-        params.push_back(std::make_unique<AudioParameterBool>(band + std::string("Mute"), band + std::string(" Mute"), 0, muteAttribute));
-    }
+    params.push_back(std::make_unique<AudioParameterBool>("lowMute", "Low Mute", false, muteAttribute));
+    params.push_back(std::make_unique<AudioParameterBool>("highMute", "High Mute", false, muteAttribute));
 
     return { params.begin(), params.end() };
 }
@@ -119,19 +117,12 @@ CoveSplitGateAudioProcessor::CoveSplitGateAudioProcessor()
 {
     // set global parameters with value from vts
     crossoverParam = vts.getRawParameterValue("crossover");
-    lowRatio = vts.getRawParameterValue("lowRatio");
-    lowBypass = vts.getRawParameterValue("lowBypass");
-    lowAttack = vts.getRawParameterValue("lowAttack");
-    lowRelease = vts.getRawParameterValue("lowRelease");
-    lowHold = vts.getRawParameterValue("lowHold");
-    lowThreshold = vts.getRawParameterValue("lowThreshold");
+    thresholdParam = vts.getRawParameterValue("threshold");
+    ratioParam = vts.getRawParameterValue("ratio");
+    cleanupParam = vts.getRawParameterValue("cleanup");
+    attackParam = vts.getRawParameterValue("attack");
+    releaseParam = vts.getRawParameterValue("release");
     lowMute = vts.getRawParameterValue("lowMute");
-    highBypass = vts.getRawParameterValue("highBypass");
-    highRatio = vts.getRawParameterValue("highRatio");
-    highAttack = vts.getRawParameterValue("highAttack");
-    highRelease = vts.getRawParameterValue("highRelease");
-    highHold = vts.getRawParameterValue("highHold");
-    highThreshold = vts.getRawParameterValue("highThreshold");
     highMute = vts.getRawParameterValue("highMute");
 
     waveformGain = hiddenVts.getRawParameterValue("waveformGain");
@@ -342,8 +333,17 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     auto fb1Context = juce::dsp::ProcessContextReplacing<float>(fb1Block);
 
     // Set Gate Params
-    lowGate.setParameters(vts, false, "lowThreshold", "lowRatio", "lowAttack", "lowRelease", "lowHold", "crossover", true);
-    highGate.setParameters(vts, false, "highThreshold", "highRatio", "highAttack", "highRelease", "highHold", "crossover", false);
+    // Both bands share threshold / attack / release. The high band uses Ratio directly;
+    // the low band sits at 1:1 until Cleanup raises it.
+    const float thresholdGain = Decibels::decibelsToGain(thresholdParam->load());
+    const float attackMs = attackParam->load();
+    const float releaseMs = releaseParam->load();
+    const float highRatioValue = ratioParam->load();
+    const float cleanupAmount = juce::jlimit(0.0f, 1.0f, cleanupParam->load() / 100.0f);
+    const float lowRatioValue = 1.0f + std::pow(cleanupAmount, cleanupCurve) * (cleanupMaxRatio - 1.0f);
+
+    lowGate.setParameters(thresholdGain, lowRatioValue, attackMs, releaseMs, fixedHoldMs);
+    highGate.setParameters(thresholdGain, highRatioValue, attackMs, releaseMs, fixedHoldMs);
 
     // Process Filters
     lp.process(fb0Context);
@@ -352,35 +352,20 @@ void CoveSplitGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     fb0Context.getInputBlock().copyTo(lowGateBuffer);
     fb1Context.getInputBlock().copyTo(highGateBuffer);
 
-    // Capture pre-gate signal for the waveform visualizers before the gate mutates the buffers in place
-    juce::AudioBuffer<float> lowPreGateBuffer(lowGateBuffer);
-    juce::AudioBuffer<float> highPreGateBuffer(highGateBuffer);
-
     // Process Expanders
-    if (*lowBypass > 0.5f) { lowGate.process(lowGateBuffer); }
-    if (*highBypass > 0.5f) { highGate.process(highGateBuffer); }
+    lowGate.process(lowGateBuffer);
+    highGate.process(highGateBuffer);
+
+    // Publish gain reduction for the editor's ring meter (worst of the two channels)
+    {
+        const auto lowGR = lowGate.getGainReduction();
+        const auto highGR = highGate.getGainReduction();
+        lowGainReductionDb.store(juce::jlimit(0.0f, 60.0f, juce::jmax(lowGR[0], lowGR[1])));
+        highGainReductionDb.store(juce::jlimit(0.0f, 60.0f, juce::jmax(highGR[0], highGR[1])));
+    }
 
     fb0Context.getOutputBlock().copyFrom(lowGateBuffer);
     fb1Context.getOutputBlock().copyFrom(highGateBuffer);
-
-    // Push pre/post gate signals to the circular buffers the editor's waveform visualizers read from
-    {
-        const float waveformGainValue = waveformGain != nullptr ? waveformGain->load() : 1.0f;
-
-        auto pushToCircularBuffer = [numSamples, waveformGainValue](SharedCircularBuffer& cBuffer, const juce::AudioBuffer<float>& source)
-            {
-                juce::AudioBuffer<float> scaled(source);
-                scaled.applyGain(waveformGainValue);
-                const float* left = scaled.getReadPointer(0);
-                const float* right = scaled.getNumChannels() > 1 ? scaled.getReadPointer(1) : left;
-                cBuffer.write(left, right, numSamples);
-            };
-
-        pushToCircularBuffer(cBuffer_LowPre, lowPreGateBuffer);
-        pushToCircularBuffer(cBuffer_HighPre, highPreGateBuffer);
-        pushToCircularBuffer(cBuffer_LowPost, filterBuffers[0]);
-        pushToCircularBuffer(cBuffer_HighPost, filterBuffers[1]);
-    }
 
     buffer.clear();
 
@@ -423,6 +408,11 @@ float CoveSplitGateAudioProcessor::getRmsValue(Channel channel, Band band) const
     }
 }
     
+float CoveSplitGateAudioProcessor::getGainReductionDb(Band band) const
+{
+    return band == Band::low ? lowGainReductionDb.load() : highGainReductionDb.load();
+}
+
 const size_t CoveSplitGateAudioProcessor::getCBufferSize()
 {
     return cBufferSize;

@@ -3,7 +3,7 @@
 <JUCERPROJECT id="xsDr5n" name="Split Gate" projectType="audioplug" useAppConfig="0"
               addUsingNamespaceToJuceHeader="0" displaySplashScreen="1" jucerFormatVersion="1"
               companyName="Cove" pluginFormats="buildVST3" pluginDesc="Dual Band Gate"
-              pluginName="Split Gate" version="0.983" companyWebsite="www.covedsp.com"
+              pluginName="Split Gate" version="0.986" companyWebsite="www.covedsp.com"
               companyEmail="contact@covedsp.com" pluginAAXCategory="128,2"
               pluginVSTCategory="kPlugCategEffect">
   <MAINGROUP id="jWMVt6" name="Split Gate">
@@ -43,6 +43,8 @@
         </GROUP>
       </GROUP>
       <GROUP id="{B82166A0-4F74-E4CF-A78D-242301A92CD2}" name="Components">
+        <FILE id="jNq6Sm" name="GainReductionRing.h" compile="0" resource="0"
+              file="Source/GainReductionRing.h"/>
         <FILE id="haeFBf" name="TransparentVisualizer.h" compile="0" resource="0"
               file="Source/TransparentVisualizer.h"/>
         <FILE id="pO3c4d" name="SettingsMenu.h" compile="0" resource="0" file="Source/SettingsMenu.h"/>
